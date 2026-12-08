@@ -99,7 +99,10 @@ python main.py
 
 **Arif Ansari**
 
-[GitHub Profile](https://github.com/arifansarii)
+Computer Science & Engineering (AI & ML)
+
+- **GitHub:** [@arifansarii](https://github.com/arifansarii)
+- **Project Repository:** [DeskPilot](https://github.com/arifansarii/DeskPilot)
 
 ---
 
