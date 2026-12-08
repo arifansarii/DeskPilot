@@ -1,0 +1,4 @@
+
+# DeskPilot
+# No external dependencies required.
+# Uses Python Standard Library.
