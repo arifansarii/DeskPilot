@@ -17,6 +17,16 @@ It uses a keyword-based command processing system to identify user instructions 
 - **Command History:** View previous commands through the desktop interface.
 - **Safety Restrictions:** Restricts file access to predefined allowed folders.
 
+## 📸 Screenshots
+
+### Main Interface
+
+![DeskPilot Main Interface](screenshots/main-interface.png)
+
+### Application Launcher
+
+![DeskPilot Application Launcher](screenshots/app-launcher.png)
+
 ## 🛠️ Technologies Used
 
 - Python
@@ -28,6 +38,10 @@ It uses a keyword-based command processing system to identify user instructions 
 
 ```text
 DeskPilot/
+│
+├── screenshots/
+│   ├── main-interface.png
+│   └── app-launcher.png
 │
 ├── main.py           # Desktop GUI
 ├── brain.py          # Command processing logic
