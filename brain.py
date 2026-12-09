@@ -2,9 +2,12 @@
 
 Baad mein is file ki jagah Claude ya Ollama laga sakte ho. Baaki code (UI, tools)
 waisa hi rahega, bas parse() ka kaam AI karega.
+
+Move aur delete se pehle confirmation poochha jata hai (_pending mein plan rakha jata hai).
 """
 import re
 
+import tools
 from tools import run_tool
 
 FOLDERS = {
@@ -31,49 +34,203 @@ EXTENSIONS = {
 
 LIST_WORDS = {"files", "file", "dikhao", "dikha", "show", "list", "batao", "contents"}
 OPEN_WORDS = {"kholo", "khol", "open", "chalao", "chala", "start", "launch", "run"}
+MAKE_WORDS = {"banao", "bana", "banado", "create", "make", "new"}
+MOVE_WORDS = {"move", "daal", "dal", "daalo", "rakh", "rakho", "shift", "bhej", "bhejo", "transfer"}
+DELETE_WORDS = {"delete", "hatao", "hata", "remove", "mita", "mitao", "trash"}
+SHOT_WORDS = {"screenshot", "screenshots", "ss"}
+
+YES_WORDS = {"haan", "han", "ha", "haa", "yes", "y", "ok", "okay", "confirm", "theek", "sahi"}
+NO_WORDS = {"nahi", "nahin", "no", "n", "cancel", "ruko", "mat", "stop"}
+
+# Folder ke naam se hata diye jane wale shabd
+CREATE_FILLER = {
+    "naya", "nayi", "new", "folder", "directory", "banao", "bana", "banado", "create", "make",
+    "do", "mein", "me", "main", "par", "pe", "on", "in", "ke", "ka", "ki", "naam", "name",
+    "named", "se", "andar", "ek", "kar", "karo", "please", "plz",
+}
+
+MOVE_VERBS = r"(?:move|daal|dal|daalo|rakh|rakho|shift|bhej|bhejo|transfer)"
 
 HELP = (
     "Main ye kar sakta hoon:\n"
     "- App kholna: 'chrome kholo', 'notepad kholo', 'calculator chalao'\n"
     "- Files dikhana: 'Downloads ki files dikhao', 'Documents mein pdf files dikhao'\n"
     "- Folder kholna: 'Downloads kholo', 'Desktop open'\n"
-    "Supported apps: chrome, notepad, calculator, vscode, explorer"
+    "- Folder banana: 'Desktop par Projects folder banao'\n"
+    "- Files move karna: 'Downloads ki pdf files PDFs folder mein daal do' "
+    "ya 'Downloads ki pdf files ko Documents/PDFs mein move karo'\n"
+    "- Files hatana: 'Downloads ki txt files delete karo' (Trash folder mein jati hain)\n"
+    "- Screenshot: 'screenshot lo'\n"
+    "Move aur delete se pehle main poochta hoon, 'haan' ya 'nahi' likhna.\n"
+    "Supported apps: chrome, notepad, calculator, vscode, explorer\n"
+    "Allowed folders: Downloads, Documents, Desktop, Pictures"
 )
 
+_pending = None  # confirmation ka intezaar karta hua plan
 
-def parse(text: str):
-    """Command se (tool_name, args) nikalta hai. Samajh na aaye toh None."""
-    t = text.lower()
-    tokens = set(re.findall(r"[a-z0-9]+", t))
 
-    folder = next((FOLDERS[w] for w in re.findall(r"[a-z0-9]+", t) if w in FOLDERS), None)
-    pattern = next((EXTENSIONS[w] for w in re.findall(r"[a-z0-9]+", t) if w in EXTENSIONS), None)
+def _words(text: str) -> list:
+    return re.findall(r"[a-z0-9]+", text.lower())
 
-    app = None
-    for alias in sorted(APP_ALIASES, key=len, reverse=True):
-        if re.search(rf"\b{re.escape(alias)}\b", t):
-            app = APP_ALIASES[alias]
-            break
 
-    if folder and (tokens & LIST_WORDS or pattern):
-        return "list_files", {"folder": folder, "pattern": pattern or "*"}
-    if folder and tokens & OPEN_WORDS:
-        return "open_folder", {"folder": folder}
-    if app:
-        return "open_app", {"name": app}
-    if folder:
-        return "list_files", {"folder": folder, "pattern": pattern or "*"}
+def _find_folder(ws: list):
+    return next((FOLDERS[w] for w in ws if w in FOLDERS), None)
+
+
+def _find_pattern(ws: list):
+    for w in ws:
+        if w in EXTENSIONS:
+            return EXTENSIONS[w]
+        if w.endswith("s") and w[:-1] in EXTENSIONS:  # "pdfs" -> "pdf"
+            return EXTENSIONS[w[:-1]]
     return None
 
 
+def _find_dest(text: str):
+    """Move command mein destination ka text aur uski position nikalta hai."""
+    m = re.search(
+        rf"\b(?:ko|to|into)\s+(.+?)(?:\s+folder)?(?:\s+(?:mein|me|main|par|ke\s+andar))?"
+        rf"(?:\s+{MOVE_VERBS}\b.*)?$",
+        text, re.I,
+    )
+    if m:
+        return m.group(1), m.start(1)
+    m = re.search(
+        rf"\bfiles?\s+(.+?)(?:\s+folder)?\s+(?:mein|me|main)\s+{MOVE_VERBS}\b", text, re.I
+    )
+    if m:
+        return m.group(1), m.start(1)
+    return None, None
+
+
+def _parse_move(text: str):
+    dest_text, dest_pos = _find_dest(text)
+    if not dest_text:
+        return ("error", "Kahan daalna hai samajh nahi aaya. Aise likho: "
+                         "'Downloads ki pdf files PDFs folder mein daal do'")
+    before = _words(text[:dest_pos])
+    source = _find_folder(before)
+    if not source:
+        return ("error", "Kis folder se? Jaise: 'Downloads ki pdf files PDFs folder mein daal do'")
+    pattern = _find_pattern(before)
+    if not pattern:
+        return ("error", "Kaun si files? File type bhi likho, jaise pdf, txt, png, docx.")
+
+    dest_text = re.sub(r"\b(?:ek|naye|naya|new|apne)\b\s*", "", dest_text, flags=re.I).strip()
+    parts = [p.strip() for p in re.split(r"[\\/]", dest_text) if p.strip()]
+    if not parts:
+        return ("error", "Destination folder ka naam samajh nahi aaya.")
+    try:
+        if parts[0].lower() in FOLDERS:  # "Documents/PDFs" ya sirf "Documents"
+            root = FOLDERS[parts[0].lower()]
+            dest = "/".join([root] + [tools.clean_name(p) for p in parts[1:]])
+        else:  # source folder ke andar
+            dest = "/".join([source] + [tools.clean_name(p) for p in parts])
+    except ValueError:
+        return ("error", "Destination folder ka naam sahi nahi hai.")
+    return ("move", {"source": source, "pattern": pattern, "dest": dest})
+
+
+def _parse_delete(text: str):
+    ws = _words(text)
+    if "folder" in ws or "directory" in ws:
+        return ("error", "Folder delete abhi supported nahi hai, sirf files (jaise pdf, txt).")
+    source = _find_folder(ws)
+    if not source:
+        return ("error", "Kis folder se? Jaise: 'Downloads ki txt files delete karo'")
+    pattern = _find_pattern(ws)
+    if not pattern:
+        return ("error", "Kaun si files? File type bhi likho, jaise pdf, txt, png, docx.")
+    return ("delete", {"source": source, "pattern": pattern})
+
+
+def _parse_create(text: str):
+    parent, rest = None, []
+    for w in re.findall(r"[\w\-]+", text, re.UNICODE):
+        lw = w.lower()
+        if parent is None and lw in FOLDERS:
+            parent = FOLDERS[lw]
+        elif lw not in CREATE_FILLER:
+            rest.append(w)
+    name = " ".join(rest)
+    if not name:
+        return ("error", "Folder ka naam batao, jaise: 'Desktop par Projects folder banao'")
+    return ("create_folder", {"parent": parent or "Desktop", "name": name})
+
+
+def parse(text: str):
+    """Command se (kind, args) nikalta hai. Samajh na aaye toh None."""
+    ws = _words(text)
+    wset = set(ws)
+    folder = _find_folder(ws)
+    pattern = _find_pattern(ws)
+
+    if wset & SHOT_WORDS:
+        return ("take_screenshot", {})
+    if wset & DELETE_WORDS:
+        return _parse_delete(text)
+    if wset & MOVE_WORDS:
+        return _parse_move(text)
+    if wset & MAKE_WORDS and wset & {"folder", "directory"}:
+        return _parse_create(text)
+
+    app = None
+    for alias in sorted(APP_ALIASES, key=len, reverse=True):
+        if re.search(rf"\b{re.escape(alias)}\b", text.lower()):
+            app = APP_ALIASES[alias]
+            break
+
+    if folder and (wset & LIST_WORDS or pattern):
+        return ("list_files", {"folder": folder, "pattern": pattern or "*"})
+    if folder and wset & OPEN_WORDS:
+        return ("open_folder", {"folder": folder})
+    if app:
+        return ("open_app", {"name": app})
+    if folder:
+        return ("list_files", {"folder": folder, "pattern": pattern or "*"})
+    return None
+
+
+def _confirm_text(message: str) -> str:
+    return message + "\n\nKarna hai? 'haan' likho, ya 'nahi' likho cancel ke liye."
+
+
 def handle(text: str) -> str:
+    global _pending
     text = text.strip()
     if not text:
         return ""
-    if re.search(r"\b(help|madad|kya kar sakte)\b", text.lower()):
-        return HELP
+    ws = _words(text)
+    prefix = ""
+
+    if _pending is not None:
+        short = len(ws) <= 4
+        if short and set(ws) & NO_WORDS:
+            _pending = None
+            return "Theek hai, cancel kar diya. Kuch nahi hua."
+        if short and set(ws) & YES_WORDS:
+            plan, _pending = _pending, None
+            return tools.do_move(plan) if plan["kind"] == "move" else tools.do_delete(plan)
+        _pending = None
+        prefix = "(Pichla kaam cancel ho gaya.)\n\n"
+
+    if re.search(r"\b(help|madad)\b", text.lower()) or "kya kar sakte" in text.lower():
+        return prefix + HELP
+
     parsed = parse(text)
     if parsed is None:
-        return "Ye command samajh nahi aayi.\n\n" + HELP
-    name, args = parsed
-    return run_tool(name, args)
+        return prefix + "Ye command samajh nahi aayi.\n\n" + HELP
+
+    kind, args = parsed
+    if kind == "error":
+        return prefix + args
+    if kind in ("move", "delete"):
+        if kind == "move":
+            plan, msg = tools.plan_move(**args)
+        else:
+            plan, msg = tools.plan_delete(**args)
+        if plan is None:
+            return prefix + msg
+        _pending = plan
+        return prefix + _confirm_text(msg)
+    return prefix + run_tool(kind, args)
