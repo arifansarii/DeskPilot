@@ -39,6 +39,12 @@ MOVE_WORDS = {"move", "daal", "dal", "daalo", "rakh", "rakho", "shift", "bhej", 
 DELETE_WORDS = {"delete", "hatao", "hata", "remove", "mita", "mitao", "trash"}
 SHOT_WORDS = {"screenshot", "screenshots", "ss"}
 
+VOL_UP = {"badhao", "badha", "zyada", "increase", "up", "tez", "loud", "upar"}
+VOL_DOWN = {"kam", "ghatao", "ghata", "decrease", "down", "dheema", "halka", "low", "neeche"}
+OFF_WORDS = {"off", "band", "disable", "bandh"}
+ON_WORDS = {"on", "chalu", "enable", "connect"}
+STOP_WORDS = {"cancel", "rok", "roko", "abort", "stop"}
+
 YES_WORDS = {"haan", "han", "ha", "haa", "yes", "y", "ok", "okay", "confirm", "theek", "sahi"}
 NO_WORDS = {"nahi", "nahin", "no", "n", "cancel", "ruko", "mat", "stop"}
 
@@ -61,7 +67,12 @@ HELP = (
     "ya 'Downloads ki pdf files ko Documents/PDFs mein move karo'\n"
     "- Files hatana: 'Downloads ki txt files delete karo' (Trash folder mein jati hain)\n"
     "- Screenshot: 'screenshot lo'\n"
-    "Move aur delete se pehle main poochta hoon, 'haan' ya 'nahi' likhna.\n"
+    "- Volume: 'volume 30% karo', 'volume badhao', 'volume kam karo', 'mute karo'\n"
+    "- Brightness: 'brightness 50 karo', 'brightness kam karo'\n"
+    "- WiFi: 'wifi off karo', 'wifi on karo'\n"
+    "- Lock: 'screen lock karo'\n"
+    "- Power: 'shutdown karo', 'restart karo', 'shutdown cancel' (30 second ka time milta hai)\n"
+    "Move, delete, shutdown, restart aur wifi off se pehle main poochta hoon, 'haan' ya 'nahi' likhna.\n"
     "Supported apps: chrome, notepad, calculator, vscode, explorer\n"
     "Allowed folders: Downloads, Documents, Desktop, Pictures"
 )
@@ -158,6 +169,50 @@ def _parse_create(text: str):
     return ("create_folder", {"parent": parent or "Desktop", "name": name})
 
 
+def _parse_system(text: str, wset: set):
+    """Volume, brightness, wifi, lock, shutdown, restart. Match na ho toh None."""
+    t = text.lower()
+    number = re.search(r"\b(\d{1,3})\b", t)
+    n = min(int(number.group(1)), 100) if number else None
+    up, down = bool(wset & VOL_UP), bool(wset & VOL_DOWN)
+
+    if re.search(r"\bshut\s*down\b", t) or "shutdown" in wset or wset & {"restart", "reboot"}:
+        if wset & STOP_WORDS:
+            return ("cancel_shutdown", {})
+        return ("restart", {}) if wset & {"restart", "reboot"} else ("shutdown", {})
+
+    if "lock" in wset:
+        return ("lock_screen", {})
+
+    if re.search(r"wi-?fi", t):
+        if wset & OFF_WORDS and not wset & ON_WORDS:
+            return ("set_wifi", {"state": "off"})
+        if wset & ON_WORDS:
+            return ("set_wifi", {"state": "on"})
+        return ("error", "WiFi on karna hai ya off? Jaise: 'wifi off karo'")
+
+    if wset & {"volume", "awaaz", "sound", "mute", "unmute"}:
+        if wset & {"mute", "unmute"} or wset & OFF_WORDS:
+            return ("toggle_mute", {})
+        if n is not None and (up or down):
+            return ("change_volume", {"delta": n if up else -n})
+        if n is not None:
+            return ("set_volume", {"level": n})
+        if up or down:
+            return ("change_volume", {"delta": 10 if up else -10})
+        return ("error", "Volume kitna? Jaise: 'volume 30% karo' ya 'volume badhao'")
+
+    if wset & {"brightness", "roshni"}:
+        if n is not None and (up or down):
+            return ("change_brightness", {"delta": n if up else -n})
+        if n is not None:
+            return ("set_brightness", {"level": n})
+        if up or down:
+            return ("change_brightness", {"delta": 20 if up else -20})
+        return ("error", "Brightness kitni? Jaise: 'brightness 50 karo' ya 'brightness kam karo'")
+    return None
+
+
 def parse(text: str):
     """Command se (kind, args) nikalta hai. Samajh na aaye toh None."""
     ws = _words(text)
@@ -167,6 +222,9 @@ def parse(text: str):
 
     if wset & SHOT_WORDS:
         return ("take_screenshot", {})
+    system = _parse_system(text, wset)
+    if system:
+        return system
     if wset & DELETE_WORDS:
         return _parse_delete(text)
     if wset & MOVE_WORDS:
@@ -191,6 +249,17 @@ def parse(text: str):
     return None
 
 
+def _confirm_message(kind: str, args: dict):
+    """Jin kaamon se pehle user se poochna hai, unka sawal. Baaki ke liye None."""
+    if kind == "shutdown":
+        return "Computer 30 second baad band ho jayega. Pehle apna kaam save kar lo."
+    if kind == "restart":
+        return "Computer 30 second baad restart hoga. Pehle apna kaam save kar lo."
+    if kind == "set_wifi" and args.get("state") == "off":
+        return "WiFi band karne par internet chala jayega."
+    return None
+
+
 def _confirm_text(message: str) -> str:
     return message + "\n\nKarna hai? 'haan' likho, ya 'nahi' likho cancel ke liye."
 
@@ -210,7 +279,11 @@ def handle(text: str) -> str:
             return "Theek hai, cancel kar diya. Kuch nahi hua."
         if short and set(ws) & YES_WORDS:
             plan, _pending = _pending, None
-            return tools.do_move(plan) if plan["kind"] == "move" else tools.do_delete(plan)
+            if plan["kind"] == "move":
+                return tools.do_move(plan)
+            if plan["kind"] == "delete":
+                return tools.do_delete(plan)
+            return run_tool(plan["tool"], plan["args"])
         _pending = None
         prefix = "(Pichla kaam cancel ho gaya.)\n\n"
 
@@ -233,4 +306,8 @@ def handle(text: str) -> str:
             return prefix + msg
         _pending = plan
         return prefix + _confirm_text(msg)
+    question = _confirm_message(kind, args)
+    if question:
+        _pending = {"kind": "action", "tool": kind, "args": args}
+        return prefix + _confirm_text(question)
     return prefix + run_tool(kind, args)

@@ -277,12 +277,204 @@ def take_screenshot() -> str:
     return "Screenshot nahi ban paya. " + (lines[0][:200] if lines else "")
 
 
+# ---------- Day 3: system settings (abhi sirf Windows) ----------
+
+def _not_windows():
+    if platform.system() != "Windows":
+        return "Ye command abhi sirf Windows par supported hai."
+    return None
+
+
+def _ps(script: str, timeout: int = 30):
+    """PowerShell script chalata hai (EncodedCommand se, taaki quotes ki dikkat na ho)."""
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode()
+    return subprocess.run(
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+        capture_output=True, text=True, timeout=timeout,
+    )
+
+
+def _last_line(r) -> str:
+    lines = [l.strip() for l in (r.stdout or "").splitlines() if l.strip()]
+    return lines[-1] if lines else ""
+
+
+def _clamp(n, lo=0, hi=100) -> int:
+    return max(lo, min(hi, int(n)))
+
+
+def _press_key(vk: int, times: int = 1) -> None:
+    """Keyboard ki media key dabata hai (volume up/down/mute)."""
+    import ctypes
+    import time
+
+    user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+    for _ in range(times):
+        user32.keybd_event(vk, 0, 0, 0)  # key down
+        user32.keybd_event(vk, 0, 2, 0)  # key up
+        time.sleep(0.01)
+
+
+_VK_MUTE, _VK_VOL_DOWN, _VK_VOL_UP = 0xAD, 0xAE, 0xAF  # har dabane par volume 2% badalta hai
+
+
+def set_volume(level: int) -> str:
+    msg = _not_windows()
+    if msg:
+        return msg
+    level = _clamp(level)
+    _press_key(_VK_VOL_DOWN, 50)  # pehle 0 par
+    if level:
+        _press_key(_VK_VOL_UP, round(level / 2))
+    return f"Volume lagbhag {level}% kar diya."
+
+
+def change_volume(delta: int) -> str:
+    msg = _not_windows()
+    if msg:
+        return msg
+    delta = int(delta)
+    presses = max(1, round(abs(delta) / 2))
+    _press_key(_VK_VOL_UP if delta > 0 else _VK_VOL_DOWN, presses)
+    return f"Volume {'badha' if delta > 0 else 'kam kar'} diya (lagbhag {abs(delta)}%)."
+
+
+def toggle_mute() -> str:
+    msg = _not_windows()
+    if msg:
+        return msg
+    _press_key(_VK_MUTE)
+    return "Mute/unmute badal diya (ek hi key dono karti hai)."
+
+
+_PS_BRIGHTNESS = r"""
+$m = Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightness -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $m) { Write-Output 'NOSUPPORT'; exit 0 }
+$cur = [int]$m.CurrentBrightness
+$new = __EXPR__
+$new = [Math]::Max(0, [Math]::Min(100, $new))
+Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods | ForEach-Object { $_.WmiSetBrightness(1, [byte]$new) | Out-Null }
+Write-Output $new
+"""
+
+
+def _brightness(expr: str) -> str:
+    msg = _not_windows()
+    if msg:
+        return msg
+    try:
+        r = _ps(_PS_BRIGHTNESS.replace("__EXPR__", expr))
+    except Exception as e:
+        return f"Brightness badalne mein error: {e}"
+    out = _last_line(r)
+    if out == "NOSUPPORT":
+        return ("Is screen ki brightness software se nahi badal sakti "
+                "(external monitor ya desktop PC mein aisa hota hai).")
+    if out.isdigit():
+        return f"Brightness ab {out}% hai."
+    return "Brightness nahi badal paayi. " + ((r.stderr or "").strip().splitlines() or [""])[0][:200]
+
+
+def set_brightness(level: int) -> str:
+    return _brightness(str(_clamp(level)))
+
+
+def change_brightness(delta: int) -> str:
+    return _brightness(f"$cur + ({int(delta)})")
+
+
+_PS_WIFI = r"""
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+function Await($WinRtTask, $ResultType) {
+    $asTask = $asTaskGeneric.MakeGenericMethod($ResultType)
+    $netTask = $asTask.Invoke($null, @($WinRtTask))
+    $netTask.Wait(-1) | Out-Null
+    $netTask.Result
+}
+[Windows.Devices.Radios.Radio,Windows.System.Devices,ContentType=WindowsRuntime] | Out-Null
+[Windows.Devices.Radios.RadioAccessStatus,Windows.System.Devices,ContentType=WindowsRuntime] | Out-Null
+Await ([Windows.Devices.Radios.Radio]::RequestAccessAsync()) ([Windows.Devices.Radios.RadioAccessStatus]) | Out-Null
+$radios = Await ([Windows.Devices.Radios.Radio]::GetRadiosAsync()) ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]])
+$wifi = $radios | Where-Object { $_.Kind -eq 'WiFi' } | Select-Object -First 1
+if (-not $wifi) { Write-Output 'NOWIFI'; exit 0 }
+$r = Await ($wifi.SetStateAsync('__STATE__')) ([Windows.Devices.Radios.RadioAccessStatus])
+Write-Output $r
+"""
+
+
+def set_wifi(state: str) -> str:
+    msg = _not_windows()
+    if msg:
+        return msg
+    state = "On" if str(state).lower() == "on" else "Off"
+    try:
+        r = _ps(_PS_WIFI.replace("__STATE__", state), timeout=40)
+    except Exception as e:
+        return f"WiFi badalne mein error: {e}"
+    out = _last_line(r)
+    if out == "NOWIFI":
+        return "Is computer mein WiFi adapter nahi mila."
+    if out == "Allowed":
+        return f"WiFi {'chalu' if state == 'On' else 'band'} kar diya."
+    if out.startswith("Denied"):
+        return f"Windows ne WiFi badalne ki ijazat nahi di ({out})."
+    return "WiFi nahi badal paya. " + ((r.stderr or "").strip().splitlines() or [out])[0][:200]
+
+
+def lock_screen() -> str:
+    msg = _not_windows()
+    if msg:
+        return msg
+    subprocess.Popen(["rundll32.exe", "user32.dll,LockWorkStation"])
+    return "Screen lock kar di."
+
+
+def _power(flag: str, label: str) -> str:
+    msg = _not_windows()
+    if msg:
+        return msg
+    text = f"DeskPilot: 30 second mein {label}. Rokne ke liye DeskPilot mein 'shutdown cancel' likho."
+    r = subprocess.run(["shutdown", flag, "/t", "30", "/c", text], capture_output=True, text=True)
+    if r.returncode == 0:
+        return f"Computer 30 second mein {label} hoga. Rokne ke liye 'shutdown cancel' likho."
+    return f"{label} shuru nahi hua: " + (r.stderr or r.stdout or "").strip()[:200]
+
+
+def shutdown() -> str:
+    return _power("/s", "band")
+
+
+def restart() -> str:
+    return _power("/r", "restart")
+
+
+def cancel_shutdown() -> str:
+    msg = _not_windows()
+    if msg:
+        return msg
+    r = subprocess.run(["shutdown", "/a"], capture_output=True, text=True)
+    if r.returncode == 0:
+        return "Shutdown/restart rok diya."
+    return "Koi shutdown ya restart chal nahi raha."
+
+
 TOOL_FUNCS = {
     "open_app": open_app,
     "list_files": list_files,
     "open_folder": open_folder,
     "create_folder": create_folder,
     "take_screenshot": take_screenshot,
+    "set_volume": set_volume,
+    "change_volume": change_volume,
+    "toggle_mute": toggle_mute,
+    "set_brightness": set_brightness,
+    "change_brightness": change_brightness,
+    "set_wifi": set_wifi,
+    "lock_screen": lock_screen,
+    "shutdown": shutdown,
+    "restart": restart,
+    "cancel_shutdown": cancel_shutdown,
 }
 
 
@@ -294,3 +486,5 @@ def run_tool(name: str, args: dict) -> str:
         return func(**args)
     except TypeError as e:
         return f"Galat arguments: {e}"
+    except Exception as e:
+        return f"Error: {e}"
