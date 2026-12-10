@@ -1,10 +1,10 @@
 # DeskPilot 🖥️
 
-**A Python-based Desktop Assistant that executes text commands to open applications, access folders, and list files.**
+**A Python-based Desktop Assistant that executes text and voice commands to open applications, access folders, list files, and control system functions.**
 
 ## 📌 Overview
 
-DeskPilot is a lightweight desktop assistant built using Python and Tkinter. It understands simple text commands and performs desktop operations such as launching applications, opening folders, and listing files.
+DeskPilot is a lightweight desktop assistant built using Python and Tkinter. It understands simple text and voice commands and performs desktop operations such as launching applications, opening folders, listing files, and controlling system functions.
 
 It uses a keyword-based command processing system to identify user instructions and execute the appropriate actions without requiring an external AI API key.
 
@@ -14,8 +14,11 @@ It uses a keyword-based command processing system to identify user instructions 
 - **Folder Access:** Open Desktop, Downloads, Documents, and Pictures.
 - **File Listing:** Display files from supported folders.
 - **File Filtering:** Find files by extensions such as PDF, TXT, DOCX, XLSX, JPG, PNG, and more.
+- **Voice Input:** Execute commands using microphone input.
+- **Hindi & Hinglish Support:** Recognizes English and Hindi speech and converts Devanagari text into Hinglish for command processing.
+- **System Controls:** Control system functions such as volume and Wi-Fi, with confirmation for sensitive operations.
 - **Command History:** View previous commands through the desktop interface.
-- **Safety Restrictions:** Restricts file access to predefined allowed folders.
+- **Safety Restrictions:** Restricts file access to predefined allowed folders and requires confirmation before sensitive operations.
 
 ## 📸 Screenshots
 
@@ -31,8 +34,34 @@ It uses a keyword-based command processing system to identify user instructions 
 
 - Python
 - Tkinter
+- SpeechRecognition
+- SoundDevice
+- Google Speech Recognition
 - Regular Expressions
 - OS & Subprocess Modules
+- Threading
+
+## 🎙️ Voice Input
+
+DeskPilot supports voice-based interaction through its built-in microphone feature.
+
+Click the **Mic: bolo** button and speak a command. Recording automatically stops after approximately 1.2 seconds of silence, with a maximum recording duration of 10 seconds.
+
+**How It Works**
+
+1. **Voice Recording:** Captures microphone input until the user stops speaking.
+2. **Speech Recognition:** Uses Google's speech recognition service with English-India and Hindi recognition attempts.
+3. **Hindi Transliteration:** Converts Devanagari text into Hinglish for better command processing.
+4. **Command Execution:** Processes recognized commands through the existing brain and tools modules.
+5. **Voice Confirmation:** Supports spoken yes/no responses for sensitive operations such as shutdown, restart, and Wi-Fi off.
+
+**Example Voice Commands**
+
+- "Open Chrome"
+- "Volume 30 karo"
+- "Downloads ki PDF files dikhao"
+
+**Note:** Voice recognition requires an active internet connection and microphone permission in Windows Settings > Privacy > Microphone.
 
 ## 📂 Project Structure
 
@@ -46,6 +75,7 @@ DeskPilot/
 ├── main.py           # Desktop GUI
 ├── brain.py          # Command processing logic
 ├── tools.py          # Desktop operation functions
+├── voice.py          # Voice recording and speech recognition
 ├── requirements.txt  # Project dependencies
 ├── .gitignore        # Git ignore rules
 └── README.md         # Project documentation
@@ -79,7 +109,13 @@ Windows:
 .venv\Scripts\activate
 ```
 
-**5. Run the application**
+**5. Install the required dependencies**
+
+```bash
+pip install -r requirements.txt
+```
+
+**6. Run the application**
 
 ```bash
 python main.py
@@ -97,6 +133,12 @@ python main.py
 | `Desktop kholo` | Opens Desktop folder |
 | `Downloads ki files dikhao` | Lists Downloads files |
 | `Documents mein pdf files dikhao` | Lists PDF files |
+| `volume 30 karo` | Adjusts system volume |
+| `shutdown` | Initiates shutdown after confirmation |
+| `restart` | Initiates restart after confirmation |
+| `wifi off` | Turns off Wi-Fi after confirmation |
+
+Commands can be entered through text input or spoken using the microphone.
 
 ## 🚀 Future Enhancements
 
@@ -104,8 +146,6 @@ python main.py
 - Move and manage files.
 - Screenshot capture functionality.
 - Confirmation-based file deletion.
-- System controls for volume, brightness, and Wi-Fi.
-- Voice command integration.
 - AI-powered natural language understanding.
 - Improved user interface and desktop automation.
 
