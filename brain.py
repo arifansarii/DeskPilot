@@ -6,6 +6,7 @@ waisa hi rahega, bas parse() ka kaam AI karega.
 Move aur delete se pehle confirmation poochha jata hai (_pending mein plan rakha jata hai).
 """
 import re
+import unicodedata
 
 import tools
 from tools import run_tool
@@ -72,12 +73,64 @@ HELP = (
     "- WiFi: 'wifi off karo', 'wifi on karo'\n"
     "- Lock: 'screen lock karo'\n"
     "- Power: 'shutdown karo', 'restart karo', 'shutdown cancel' (30 second ka time milta hai)\n"
-    "Move, delete, shutdown, restart aur wifi off se pehle main poochta hoon, 'haan' ya 'nahi' likhna.\n"
+    "Move, delete, shutdown, restart aur wifi off se pehle main poochta hoon, 'haan' ya 'nahi' likhna ya bolna.\n"
+    "Awaaz se: 'Mic: bolo' dabao aur upar wali koi bhi command bolo (internet chahiye).\n"
     "Supported apps: chrome, notepad, calculator, vscode, explorer\n"
     "Allowed folders: Downloads, Documents, Desktop, Pictures"
 )
 
 _pending = None  # confirmation ka intezaar karta hua plan
+
+# Awaaz se kabhi kabhi Devanagari mein text aata hai (hi-IN). Use roman Hinglish mein badalte hain.
+_HINDI = {
+    "खोलो": "kholo", "खोलिए": "kholo", "खोल": "kholo", "चलाओ": "chalao", "चलाइए": "chalao",
+    "दिखाओ": "dikhao", "दिखाइए": "dikhao", "दिखा": "dikhao", "बनाओ": "banao", "बनाइए": "banao",
+    "डिलीट": "delete", "हटाओ": "hatao", "मिटाओ": "mitao", "करो": "karo", "कीजिए": "karo",
+    "कर": "karo", "दो": "do", "डालो": "daal", "डाल": "daal", "मूव": "move",
+    "आवाज़": "awaaz", "आवाज": "awaaz", "वॉल्यूम": "volume", "वोल्यूम": "volume",
+    "ब्राइटनेस": "brightness", "वाईफाई": "wifi", "वाइफाई": "wifi", "वाई-फाई": "wifi",
+    "बंद": "band", "चालू": "chalu", "ऑन": "on", "ऑफ": "off", "कम": "kam",
+    "बढ़ाओ": "badhao", "बढाओ": "badhao", "बढ़ा": "badhao", "घटाओ": "ghatao", "ज़्यादा": "zyada",
+    "ज्यादा": "zyada", "तेज़": "tez", "तेज": "tez", "धीमा": "dheema",
+    "क्रोम": "chrome", "नोटपैड": "notepad", "कैलकुलेटर": "calculator", "ब्राउज़र": "browser",
+    "ब्राउजर": "browser", "कोड": "code", "डाउनलोड": "downloads", "डाउनलोड्स": "downloads",
+    "डॉक्यूमेंट": "documents", "डॉक्यूमेंट्स": "documents", "डॉक्स": "documents",
+    "डेस्कटॉप": "desktop", "पिक्चर्स": "pictures", "फोटोज़": "pictures", "फोटो": "pictures",
+    "फोल्डर": "folder", "फ़ोल्डर": "folder", "फाइल": "files", "फाइल्स": "files",
+    "फ़ाइल": "files", "फाइलें": "files", "फ़ाइलें": "files", "पीडीएफ": "pdf",
+    "स्क्रीनशॉट": "screenshot", "स्क्रीन": "screen", "लॉक": "lock", "शटडाउन": "shutdown",
+    "रीस्टार्ट": "restart", "म्यूट": "mute", "अनम्यूट": "unmute", "कैंसल": "cancel", "रोको": "roko",
+    "हाँ": "haan", "हां": "haan", "हा": "haan", "नहीं": "nahi", "नही": "nahi",
+    "में": "mein", "की": "ki", "को": "ko", "पर": "par", "नाम": "naam", "का": "ka",
+    "नया": "naya", "सारी": "saari", "सब": "saari",
+}
+_HINDI = {unicodedata.normalize("NFC", k): v for k, v in _HINDI.items()}
+_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+
+def normalize(text: str) -> str:
+    """Devanagari shabdon aur ankon ko roman Hinglish mein badalta hai. Roman text jaisa hai waisa rehta hai."""
+    text = unicodedata.normalize("NFC", text).translate(_DIGITS)
+    out = []
+    for tok in text.split():
+        core = tok.strip(".,।?!")
+        out.append(_HINDI.get(core, tok))
+    return " ".join(out)
+
+
+def best_candidate(candidates: list) -> str:
+    """Awaaz ke alag-alag transcripts mein se wo chunta hai jo asli command lagti hai."""
+    norm = [normalize(c) for c in candidates]
+    if _pending is not None:  # haan/nahi ka intezaar ho toh wahi dhundo
+        for c in norm:
+            ws = _words(c)
+            if len(ws) <= 4 and set(ws) & (YES_WORDS | NO_WORDS):
+                return c
+    for c in norm:
+        parsed = parse(c)
+        if parsed is not None and parsed[0] != "error":
+            return c
+    return norm[0]
 
 
 def _words(text: str) -> list:
@@ -157,8 +210,11 @@ def _parse_delete(text: str):
 
 def _parse_create(text: str):
     parent, rest = None, []
-    for w in re.findall(r"[\w\-]+", text, re.UNICODE):
+    for w in text.split():  # split() se Devanagari naam bhi poora rehta hai
+        w = w.strip(".,!?")
         lw = w.lower()
+        if not w:
+            continue
         if parent is None and lw in FOLDERS:
             parent = FOLDERS[lw]
         elif lw not in CREATE_FILLER:
@@ -266,7 +322,7 @@ def _confirm_text(message: str) -> str:
 
 def handle(text: str) -> str:
     global _pending
-    text = text.strip()
+    text = normalize(text.strip())
     if not text:
         return ""
     ws = _words(text)
