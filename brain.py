@@ -45,6 +45,7 @@ VOL_DOWN = {"kam", "ghatao", "ghata", "decrease", "down", "dheema", "halka", "lo
 OFF_WORDS = {"off", "band", "disable", "bandh"}
 ON_WORDS = {"on", "chalu", "enable", "connect"}
 STOP_WORDS = {"cancel", "rok", "roko", "abort", "stop"}
+CLEAR_WORDS = {"clear", "saaf", "delete", "hatao", "hata", "mitao", "mita", "remove", "reset", "khali"}
 
 YES_WORDS = {"haan", "han", "ha", "haa", "yes", "y", "ok", "okay", "confirm", "theek", "sahi"}
 NO_WORDS = {"nahi", "nahin", "no", "n", "cancel", "ruko", "mat", "stop"}
@@ -68,18 +69,29 @@ HELP = (
     "ya 'Downloads ki pdf files ko Documents/PDFs mein move karo'\n"
     "- Files hatana: 'Downloads ki txt files delete karo' (Trash folder mein jati hain)\n"
     "- Screenshot: 'screenshot lo'\n"
+    "- History: 'history saaf karo' ya 'clear history'\n"
     "- Volume: 'volume 30% karo', 'volume badhao', 'volume kam karo', 'mute karo'\n"
     "- Brightness: 'brightness 50 karo', 'brightness kam karo'\n"
     "- WiFi: 'wifi off karo', 'wifi on karo'\n"
     "- Lock: 'screen lock karo'\n"
     "- Power: 'shutdown karo', 'restart karo', 'shutdown cancel' (30 second ka time milta hai)\n"
-    "Move, delete, shutdown, restart aur wifi off se pehle main poochta hoon, 'haan' ya 'nahi' likhna ya bolna.\n"
+    "Move, delete, shutdown, restart, wifi off aur history saaf se pehle main poochta hoon, 'haan' ya 'nahi' likhna ya bolna.\n"
     "Awaaz se: 'Mic: bolo' dabao aur upar wali koi bhi command bolo (internet chahiye).\n"
     "Supported apps: chrome, notepad, calculator, vscode, explorer\n"
     "Allowed folders: Downloads, Documents, Desktop, Pictures"
 )
 
 _pending = None  # confirmation ka intezaar karta hua plan
+
+# Jo kaam window (UI) ke haath mein hain, unke liye main.py yahan function jodta hai.
+# Jaise HOOKS["clear_history"] = window ki history saaf karne wala function.
+HOOKS = {}
+
+
+def _run(kind: str, args: dict) -> str:
+    if kind in HOOKS:
+        return HOOKS[kind](**args)
+    return run_tool(kind, args)
 
 # Awaaz se kabhi kabhi Devanagari mein text aata hai (hi-IN). Use roman Hinglish mein badalte hain.
 _HINDI = {
@@ -103,6 +115,7 @@ _HINDI = {
     "हाँ": "haan", "हां": "haan", "हा": "haan", "नहीं": "nahi", "नही": "nahi",
     "में": "mein", "की": "ki", "को": "ko", "पर": "par", "नाम": "naam", "का": "ka",
     "नया": "naya", "सारी": "saari", "सब": "saari",
+    "हिस्ट्री": "history", "हिस्टरी": "history", "साफ": "saaf", "क्लियर": "clear",
 }
 _HINDI = {unicodedata.normalize("NFC", k): v for k, v in _HINDI.items()}
 _DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
@@ -276,6 +289,8 @@ def parse(text: str):
     folder = _find_folder(ws)
     pattern = _find_pattern(ws)
 
+    if "history" in wset and wset & CLEAR_WORDS:
+        return ("clear_history", {})
     if wset & SHOT_WORDS:
         return ("take_screenshot", {})
     system = _parse_system(text, wset)
@@ -307,6 +322,8 @@ def parse(text: str):
 
 def _confirm_message(kind: str, args: dict):
     """Jin kaamon se pehle user se poochna hai, unka sawal. Baaki ke liye None."""
+    if kind == "clear_history":
+        return "Saari purani commands (history) hat jayengi."
     if kind == "shutdown":
         return "Computer 30 second baad band ho jayega. Pehle apna kaam save kar lo."
     if kind == "restart":
@@ -339,7 +356,7 @@ def handle(text: str) -> str:
                 return tools.do_move(plan)
             if plan["kind"] == "delete":
                 return tools.do_delete(plan)
-            return run_tool(plan["tool"], plan["args"])
+            return _run(plan["tool"], plan["args"])
         _pending = None
         prefix = "(Pichla kaam cancel ho gaya.)\n\n"
 
@@ -366,4 +383,4 @@ def handle(text: str) -> str:
     if question:
         _pending = {"kind": "action", "tool": kind, "args": args}
         return prefix + _confirm_text(question)
-    return prefix + run_tool(kind, args)
+    return prefix + _run(kind, args)

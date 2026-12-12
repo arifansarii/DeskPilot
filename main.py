@@ -75,6 +75,7 @@ class App:
         self.log.tag_config("dim_text", foreground=DIM)
         self.log.tag_config("stamp", foreground=DIM, font=("Segoe UI", 8))
 
+        brain.HOOKS["clear_history"] = self._clear_history_command
         self.update_count()
         self.say("DeskPilot", GREETING, "bot")
         recent = self.history.recent(8)
@@ -112,6 +113,7 @@ class App:
         except Exception as e:
             reply = f"Error: {e}"
         self.say("DeskPilot", reply, "bot")
+        self.update_count()  # command history badal sakti hai (jaise 'history saaf karo')
         self.set_status("Ready")
 
     def send(self):
@@ -139,6 +141,11 @@ class App:
         if text is not None:
             self._set_entry(text)
         return "break"
+
+    def _clear_history_command(self) -> str:
+        """'history saaf karo' command ke liye (confirmation brain pehle hi le chuka hota hai)."""
+        self.history.clear()
+        return "History saaf kar di."
 
     def clear_history(self):
         if not len(self.history):
