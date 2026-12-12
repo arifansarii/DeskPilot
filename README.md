@@ -17,7 +17,8 @@ It uses a keyword-based command processing system to identify user instructions 
 - **Voice Input:** Execute commands using microphone input.
 - **Hindi & Hinglish Support:** Recognizes English and Hindi speech and converts Devanagari text into Hinglish for command processing.
 - **System Controls:** Control system functions such as volume and Wi-Fi, with confirmation for sensitive operations.
-- **Command History:** View previous commands through the desktop interface.
+- **Command History:** View previously executed commands through the desktop interface.
+- **History Clear Command:** Clear saved command history using text or voice commands, with confirmation before deletion.
 - **Safety Restrictions:** Restricts file access to predefined allowed folders and requires confirmation before sensitive operations.
 
 ## 📸 Screenshots
@@ -26,9 +27,17 @@ It uses a keyword-based command processing system to identify user instructions 
 
 ![DeskPilot Main Interface](screenshots/main-interface.png)
 
-### Application Launcher
+### Calculator Command
 
-![DeskPilot Application Launcher](screenshots/app-launcher.png)
+![DeskPilot Calculator Command](screenshots/calculator-command.png)
+
+### History Clear Confirmation
+
+![DeskPilot History Clear Confirmation](screenshots/history-clear-confirmation.png)
+
+### History Successfully Cleared
+
+![DeskPilot History Cleared](screenshots/history-cleared.png)
 
 ## 🛠️ Technologies Used
 
@@ -60,8 +69,32 @@ Click the **Mic: bolo** button and speak a command. Recording automatically stop
 - "Open Chrome"
 - "Volume 30 karo"
 - "Downloads ki PDF files dikhao"
+- "history saaf karo"
+- "clear history"
 
 **Note:** Voice recognition requires an active internet connection and microphone permission in Windows Settings > Privacy > Microphone.
+
+## 🗑️ History Management
+
+DeskPilot allows users to clear their saved command history using simple text or voice commands.
+
+**Supported History Commands**
+
+- `history saaf karo`
+- `clear history`
+- `history hatao`
+- `history reset`
+- `हिस्ट्री साफ करो`
+
+**How It Works**
+
+1. Enter or speak a supported history-clear command.
+2. DeskPilot asks for confirmation before deleting the saved history.
+3. Type or say `haan` to confirm.
+4. Type or say `nahi` to cancel the operation.
+5. Upon confirmation, the saved history is cleared and the command counter resets to zero.
+
+The history-clear functionality also remains accessible through the **History saaf karo** button in the desktop interface.
 
 ## 📂 Project Structure
 
@@ -70,7 +103,9 @@ DeskPilot/
 │
 ├── screenshots/
 │   ├── main-interface.png
-│   └── app-launcher.png
+│   ├── calculator-command.png
+│   ├── history-clear-confirmation.png
+│   └── history-cleared.png
 │
 ├── main.py           # Desktop GUI
 ├── brain.py          # Command processing logic
@@ -137,6 +172,10 @@ python main.py
 | `shutdown` | Initiates shutdown after confirmation |
 | `restart` | Initiates restart after confirmation |
 | `wifi off` | Turns off Wi-Fi after confirmation |
+| `history saaf karo` | Requests confirmation to clear command history |
+| `clear history` | Requests confirmation to clear command history |
+| `history hatao` | Requests confirmation to clear command history |
+| `history reset` | Requests confirmation to clear command history |
 
 Commands can be entered through text input or spoken using the microphone.
 
