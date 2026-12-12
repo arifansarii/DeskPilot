@@ -199,4 +199,4 @@ Computer Science & Engineering (AI & ML)
 
 ---
 
-*DeskPilot – Making desktop interaction simpler, smarter, and more accessible.*
+*DeskPilot – Command. Control. Automate.*
