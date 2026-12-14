@@ -8,6 +8,8 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
+import psutil
+
 HOME = Path.home()
 # Sirf in folders ke andar kaam hoga (safety)
 ALLOWED_ROOTS = [HOME / name for name in ("Downloads", "Documents", "Desktop", "Pictures")]
@@ -23,6 +25,14 @@ APPS = {
     "calculator": {"Windows": "calc", "Darwin": "Calculator", "Linux": "gnome-calculator"},
     "vscode": {"Windows": "code", "Darwin": "Visual Studio Code", "Linux": "code"},
     "explorer": {"Windows": "explorer", "Darwin": "Finder", "Linux": "xdg-open"},
+}
+
+# App ka naam -> OS ke hisaab se process names jo close karte waqt match karne hain
+APP_PROCESSES = {
+    "chrome": {"Windows": ["chrome.exe"], "Darwin": ["Google Chrome"], "Linux": ["chrome", "google-chrome"]},
+    "notepad": {"Windows": ["notepad.exe"], "Darwin": ["TextEdit"], "Linux": ["gedit"]},
+    "calculator": {"Windows": ["CalculatorApp.exe", "Calculator.exe"], "Darwin": ["Calculator"], "Linux": ["gnome-calculator"]},
+    "vscode": {"Windows": ["Code.exe"], "Darwin": ["Electron", "Code"], "Linux": ["code"]},
 }
 
 
@@ -48,6 +58,32 @@ def open_app(name: str) -> str:
         return f"{name} khul gaya."
     except Exception as e:
         return f"{name} kholne mein error: {e}"
+
+
+def close_app(name: str) -> str:
+    key = name.strip().lower()
+    if key == "explorer":
+        return "File Explorer close karna risky hai (taskbar crash ho sakta hai), ye abhi supported nahi hai."
+    if key not in APP_PROCESSES:
+        return f"'{name}' ke liye close command abhi supported nahi hai. Supported: {', '.join(APP_PROCESSES)}"
+    system = platform.system()
+    targets = [t.lower() for t in APP_PROCESSES[key].get(system, [])]
+    if not targets:
+        return f"{system} par '{name}' close karne ka tareeka set nahi hai."
+
+    closed = 0
+    for proc in psutil.process_iter(["name"]):
+        try:
+            pname = (proc.info.get("name") or "").lower()
+            if any(t in pname or pname in t for t in targets):
+                proc.kill()
+                closed += 1
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            pass
+
+    if closed:
+        return f"{name} band kar diya."
+    return f"{name} chal hi nahi raha tha."
 
 
 def _resolve_allowed(folder: str) -> Path:
@@ -461,6 +497,7 @@ def cancel_shutdown() -> str:
 
 TOOL_FUNCS = {
     "open_app": open_app,
+    "close_app": close_app,
     "list_files": list_files,
     "open_folder": open_folder,
     "create_folder": create_folder,

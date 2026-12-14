@@ -35,6 +35,7 @@ EXTENSIONS = {
 
 LIST_WORDS = {"files", "file", "dikhao", "dikha", "show", "list", "batao", "contents"}
 OPEN_WORDS = {"kholo", "khol", "open", "chalao", "chala", "start", "launch", "run"}
+CLOSE_WORDS = {"band", "bandh", "close", "kill", "exit", "quit"}
 MAKE_WORDS = {"banao", "bana", "banado", "create", "make", "new"}
 MOVE_WORDS = {"move", "daal", "dal", "daalo", "rakh", "rakho", "shift", "bhej", "bhejo", "transfer"}
 DELETE_WORDS = {"delete", "hatao", "hata", "remove", "mita", "mitao", "trash"}
@@ -62,6 +63,7 @@ MOVE_VERBS = r"(?:move|daal|dal|daalo|rakh|rakho|shift|bhej|bhejo|transfer)"
 HELP = (
     "Main ye kar sakta hoon:\n"
     "- App kholna: 'chrome kholo', 'notepad kholo', 'calculator chalao'\n"
+    "- App band karna: 'chrome band karo', 'notepad close karo'\n"
     "- Files dikhana: 'Downloads ki files dikhao', 'Documents mein pdf files dikhao'\n"
     "- Folder kholna: 'Downloads kholo', 'Desktop open'\n"
     "- Folder banana: 'Desktop par Projects folder banao'\n"
@@ -308,6 +310,11 @@ def parse(text: str):
         if re.search(rf"\b{re.escape(alias)}\b", text.lower()):
             app = APP_ALIASES[alias]
             break
+
+    # App band/close karna hai ya kholna hai, dono alag command hain — app pehle match
+    # hone ke baad check karte hain ki kaunsa verb (open/close) use hua hai.
+    if app and wset & CLOSE_WORDS:
+        return ("close_app", {"name": app})
 
     if folder and (wset & LIST_WORDS or pattern):
         return ("list_files", {"folder": folder, "pattern": pattern or "*"})
