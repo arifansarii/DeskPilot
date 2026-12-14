@@ -1,16 +1,17 @@
 # DeskPilot 🖥️
 
-**A Python-based Desktop Assistant that executes text and voice commands to open applications, access folders, list files, and control system functions.**
+**A Python-based Desktop Assistant that executes text and voice commands to open and close applications, access folders, list files, and control system functions.**
 
 ## 📌 Overview
 
-DeskPilot is a lightweight desktop assistant built using Python and Tkinter. It understands simple text and voice commands and performs desktop operations such as launching applications, opening folders, listing files, and controlling system functions.
+DeskPilot is a lightweight desktop assistant built using Python and Tkinter. It understands simple text and voice commands and performs desktop operations such as launching and closing applications, opening folders, listing files, and controlling system functions.
 
 It uses a keyword-based command processing system to identify user instructions and execute the appropriate actions without requiring an external AI API key.
 
 ## ✨ Features
 
 - **Application Launcher:** Open Chrome, Notepad, Calculator, VS Code, and File Explorer.
+- **Application Closing:** Close supported running applications using simple text or voice commands with process management through psutil.
 - **Folder Access:** Open Desktop, Downloads, Documents, and Pictures.
 - **File Listing:** Display files from supported folders.
 - **File Filtering:** Find files by extensions such as PDF, TXT, DOCX, XLSX, JPG, PNG, and more.
@@ -19,7 +20,7 @@ It uses a keyword-based command processing system to identify user instructions 
 - **System Controls:** Control system functions such as volume and Wi-Fi, with confirmation for sensitive operations.
 - **Command History:** View previously executed commands through the desktop interface.
 - **History Clear Command:** Clear saved command history using text or voice commands, with confirmation before deletion.
-- **Safety Restrictions:** Restricts file access to predefined allowed folders and requires confirmation before sensitive operations.
+- **Safety Restrictions:** Restricts file access to predefined allowed folders, excludes Windows Explorer from application-closing operations, and requires confirmation before sensitive operations.
 
 ## 📸 Screenshots
 
@@ -46,6 +47,7 @@ It uses a keyword-based command processing system to identify user instructions 
 - SpeechRecognition
 - SoundDevice
 - Google Speech Recognition
+- psutil
 - Regular Expressions
 - OS & Subprocess Modules
 - Threading
@@ -67,6 +69,8 @@ Click the **Mic: bolo** button and speak a command. Recording automatically stop
 **Example Voice Commands**
 
 - "Open Chrome"
+- "Chrome band karo"
+- "Notepad close karo"
 - "Volume 30 karo"
 - "Downloads ki PDF files dikhao"
 - "history saaf karo"
@@ -95,6 +99,27 @@ DeskPilot allows users to clear their saved command history using simple text or
 5. Upon confirmation, the saved history is cleared and the command counter resets to zero.
 
 The history-clear functionality also remains accessible through the **History saaf karo** button in the desktop interface.
+
+## 🖥️ Application Management
+
+DeskPilot supports opening and closing supported desktop applications through simple text or voice commands.
+
+**Application Closing Commands**
+
+- `chrome band karo`
+- `chrome close karo`
+- `notepad close karo`
+- `vscode band kro`
+- `calculator band karo`
+
+**How It Works**
+
+1. DeskPilot identifies the application name and closing keyword.
+2. The command processor detects whether the user wants to open or close an application.
+3. The `close_app()` function uses psutil to identify and terminate the corresponding application process.
+4. Supported application processes are mapped using the `APP_PROCESSES` dictionary.
+
+**Safety Note:** Windows Explorer is excluded from application-closing operations to prevent potential Windows desktop and taskbar disruption.
 
 ## 📂 Project Structure
 
@@ -140,14 +165,14 @@ python -m venv .venv
 
 Windows:
 
-```bash
+```powershell
 .venv\Scripts\activate
 ```
 
 **5. Install the required dependencies**
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 **6. Run the application**
@@ -164,6 +189,11 @@ python main.py
 | `notepad kholo` | Opens Notepad |
 | `calculator chalao` | Opens Calculator |
 | `vscode kholo` | Opens VS Code |
+| `chrome band karo` | Closes Google Chrome |
+| `chrome close karo` | Closes Google Chrome |
+| `notepad close karo` | Closes Notepad |
+| `vscode band kro` | Closes VS Code |
+| `calculator band karo` | Closes Calculator |
 | `Downloads kholo` | Opens Downloads folder |
 | `Desktop kholo` | Opens Desktop folder |
 | `Downloads ki files dikhao` | Lists Downloads files |
