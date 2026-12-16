@@ -495,6 +495,80 @@ def cancel_shutdown() -> str:
     return "Koi shutdown ya restart chal nahi raha."
 
 
+# ---------- Day 4: system info (battery, RAM, disk) ----------
+
+def _bytes_to_gb(n: int) -> float:
+    return round(n / (1024 ** 3), 1)
+
+
+def battery_status() -> str:
+    try:
+        batt = psutil.sensors_battery()
+    except Exception as e:
+        return f"Battery info nahi mil paayi: {e}"
+    if batt is None:
+        return "Is computer mein battery nahi mili (shayad desktop PC hai)."
+    pct = round(batt.percent)
+    if batt.power_plugged:
+        state = "charging" if pct < 100 else "full, charger laga hai"
+    else:
+        state = "charger nahi laga hai"
+    line = f"Battery {pct}% hai ({state})."
+    if not batt.power_plugged and batt.secsleft and batt.secsleft > 0:
+        mins = batt.secsleft // 60
+        h, m = divmod(mins, 60)
+        if h:
+            line += f" Lagbhag {h} ghante {m} minute aur chalegi."
+        else:
+            line += f" Lagbhag {m} minute aur chalegi."
+    return line
+
+
+def ram_status() -> str:
+    try:
+        mem = psutil.virtual_memory()
+    except Exception as e:
+        return f"RAM info nahi mil paayi: {e}"
+    return (
+        f"RAM {mem.percent}% use ho rahi hai "
+        f"({_bytes_to_gb(mem.used)} GB / {_bytes_to_gb(mem.total)} GB). "
+        f"{_bytes_to_gb(mem.available)} GB free hai."
+    )
+
+
+def disk_status(drive: str = None) -> str:
+    try:
+        if drive:
+            path = drive if re.match(r"^[A-Za-z]:\\?$", drive) else f"{drive.rstrip(':')}:\\"
+            usage = psutil.disk_usage(path)
+            return (
+                f"{path} drive: {usage.percent}% bhara hai "
+                f"({_bytes_to_gb(usage.used)} GB / {_bytes_to_gb(usage.total)} GB). "
+                f"{_bytes_to_gb(usage.free)} GB free hai."
+            )
+        parts = psutil.disk_partitions(all=False)
+        lines = []
+        for p in parts:
+            try:
+                usage = psutil.disk_usage(p.mountpoint)
+            except (PermissionError, OSError):
+                continue
+            lines.append(
+                f"{p.device} {usage.percent}% bhara "
+                f"({_bytes_to_gb(usage.used)} GB / {_bytes_to_gb(usage.total)} GB, "
+                f"{_bytes_to_gb(usage.free)} GB free)"
+            )
+        if not lines:
+            return "Disk info nahi mil paayi."
+        return "\n".join(lines)
+    except Exception as e:
+        return f"Disk info nahi mil paayi: {e}"
+
+
+def system_info() -> str:
+    return "\n".join([battery_status(), ram_status(), "", disk_status()])
+
+
 TOOL_FUNCS = {
     "open_app": open_app,
     "close_app": close_app,
@@ -512,6 +586,10 @@ TOOL_FUNCS = {
     "shutdown": shutdown,
     "restart": restart,
     "cancel_shutdown": cancel_shutdown,
+    "battery_status": battery_status,
+    "ram_status": ram_status,
+    "disk_status": disk_status,
+    "system_info": system_info,
 }
 
 

@@ -76,6 +76,10 @@ HELP = (
     "- Brightness: 'brightness 50 karo', 'brightness kam karo'\n"
     "- WiFi: 'wifi off karo', 'wifi on karo'\n"
     "- Lock: 'screen lock karo'\n"
+    "- Battery: 'battery kitna hai', 'battery status'\n"
+    "- RAM: 'ram kitni use ho rahi hai', 'memory status'\n"
+    "- Disk space: 'disk space batao', 'C drive kitna bhara hai'\n"
+    "- Sab system info: 'system info dikhao'\n"
     "- Power: 'shutdown karo', 'restart karo', 'shutdown cancel' (30 second ka time milta hai)\n"
     "Move, delete, shutdown, restart, wifi off aur history saaf se pehle main poochta hoon, 'haan' ya 'nahi' likhna ya bolna.\n"
     "Awaaz se: 'Mic: bolo' dabao aur upar wali koi bhi command bolo (internet chahiye).\n"
@@ -118,6 +122,8 @@ _HINDI = {
     "में": "mein", "की": "ki", "को": "ko", "पर": "par", "नाम": "naam", "का": "ka",
     "नया": "naya", "सारी": "saari", "सब": "saari",
     "हिस्ट्री": "history", "हिस्टरी": "history", "साफ": "saaf", "क्लियर": "clear",
+    "बैटरी": "battery", "रैम": "ram", "डिस्क": "disk", "स्पेस": "space",
+    "कितना": "kitna", "कितनी": "kitni",
 }
 _HINDI = {unicodedata.normalize("NFC", k): v for k, v in _HINDI.items()}
 _DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
@@ -281,6 +287,22 @@ def _parse_system(text: str, wset: set):
         if up or down:
             return ("change_brightness", {"delta": 20 if up else -20})
         return ("error", "Brightness kitni? Jaise: 'brightness 50 karo' ya 'brightness kam karo'")
+
+    if wset & {"battery", "charge", "charging"}:
+        return ("battery_status", {})
+
+    if wset & {"ram", "memory"}:
+        return ("ram_status", {})
+
+    if wset & {"disk", "storage", "space"}:
+        m = re.search(r"\b([a-zA-Z]):?\s*drive\b", t) or re.search(r"\b([a-zA-Z]):\\", t)
+        if m:
+            return ("disk_status", {"drive": m.group(1).upper()})
+        return ("disk_status", {})
+
+    if wset & {"system"} and wset & {"info", "status", "detail", "details"}:
+        return ("system_info", {})
+
     return None
 
 
