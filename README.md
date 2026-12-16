@@ -1,10 +1,10 @@
 # DeskPilot 🖥️
 
-**A Python-based Desktop Assistant that executes text and voice commands to open and close applications, access folders, list files, and control system functions.**
+**A Python-based Desktop Assistant that executes text and voice commands to open and close applications, access folders, list files, monitor system information, and control system functions.**
 
 ## 📌 Overview
 
-DeskPilot is a lightweight desktop assistant built using Python and Tkinter. It understands simple text and voice commands and performs desktop operations such as launching and closing applications, opening folders, listing files, and controlling system functions.
+DeskPilot is a lightweight desktop assistant built using Python and Tkinter. It understands simple text and voice commands and performs desktop operations such as launching and closing applications, opening folders, listing files, monitoring battery, RAM and disk usage, and controlling system functions.
 
 It uses a keyword-based command processing system to identify user instructions and execute the appropriate actions without requiring an external AI API key.
 
@@ -18,6 +18,7 @@ It uses a keyword-based command processing system to identify user instructions 
 - **Voice Input:** Execute commands using microphone input.
 - **Hindi & Hinglish Support:** Recognizes English and Hindi speech and converts Devanagari text into Hinglish for command processing.
 - **System Controls:** Control system functions such as volume and Wi-Fi, with confirmation for sensitive operations.
+- **System Information:** Monitor battery percentage, charging status, estimated remaining battery time, RAM usage, and disk storage across available drives.
 - **Command History:** View previously executed commands through the desktop interface.
 - **History Clear Command:** Clear saved command history using text or voice commands, with confirmation before deletion.
 - **Safety Restrictions:** Restricts file access to predefined allowed folders, excludes Windows Explorer from application-closing operations, and requires confirmation before sensitive operations.
@@ -73,10 +74,43 @@ Click the **Mic: bolo** button and speak a command. Recording automatically stop
 - "Notepad close karo"
 - "Volume 30 karo"
 - "Downloads ki PDF files dikhao"
+- "Battery kitna hai"
+- "RAM kitni use ho rahi hai"
+- "Disk space batao"
+- "System info dikhao"
 - "history saaf karo"
 - "clear history"
 
 **Note:** Voice recognition requires an active internet connection and microphone permission in Windows Settings > Privacy > Microphone.
+
+## 🖥️ System Information
+
+DeskPilot provides system monitoring functionality to retrieve real-time information about battery status, RAM usage, and disk storage using the psutil library.
+
+**Supported System Information Commands**
+
+- `battery kitna hai`
+- `ram kitni use ho rahi hai`
+- `disk space batao`
+- `C drive kitna bhara hai`
+- `system info dikhao`
+
+**How It Works**
+
+1. **Battery Monitoring:** Retrieves battery percentage, charging status, and estimated remaining battery time when available.
+2. **RAM Monitoring:** Displays RAM utilization percentage along with used, total, and available memory in GB.
+3. **Disk Monitoring:** Retrieves storage information for all available drives or a specific drive.
+4. **Combined System Information:** Combines battery, RAM, and disk information into a single system information response.
+5. **Command Processing:** Identifies system information requests through keyword-based command parsing in the brain module.
+
+**Key Functions**
+
+- `battery_status()` – Retrieves battery information.
+- `ram_status()` – Retrieves RAM usage statistics.
+- `disk_status(drive=None)` – Retrieves disk storage information for all drives or a specified drive.
+- `system_info()` – Combines battery, RAM, and disk information.
+
+**Note:** Battery information and estimated remaining battery time depend on hardware availability. Battery monitoring is primarily applicable to laptops.
 
 ## 🗑️ History Management
 
@@ -100,7 +134,7 @@ DeskPilot allows users to clear their saved command history using simple text or
 
 The history-clear functionality also remains accessible through the **History saaf karo** button in the desktop interface.
 
-## 🖥️ Application Management
+## 📂 Application Management
 
 DeskPilot supports opening and closing supported desktop applications through simple text or voice commands.
 
@@ -202,6 +236,11 @@ python main.py
 | `shutdown` | Initiates shutdown after confirmation |
 | `restart` | Initiates restart after confirmation |
 | `wifi off` | Turns off Wi-Fi after confirmation |
+| `battery kitna hai` | Displays battery information |
+| `ram kitni use ho rahi hai` | Displays RAM usage |
+| `disk space batao` | Displays storage information for available drives |
+| `C drive kitna bhara hai` | Displays C drive storage information |
+| `system info dikhao` | Displays combined battery, RAM, and disk information |
 | `history saaf karo` | Requests confirmation to clear command history |
 | `clear history` | Requests confirmation to clear command history |
 | `history hatao` | Requests confirmation to clear command history |
