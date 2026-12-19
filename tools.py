@@ -5,6 +5,7 @@ import platform
 import re
 import shutil
 import subprocess
+import threading
 from datetime import datetime
 from pathlib import Path
 
@@ -569,6 +570,62 @@ def system_info() -> str:
     return "\n".join([battery_status(), ram_status(), "", disk_status()])
 
 
+# ---------- Day 5: reminders / alarm ----------
+
+# Timer objects ko yahan rakhte hain taaki garbage collect na ho jaayen
+# (program chalte waqt bas isi list ka reference inhe zinda rakhta hai).
+_REMINDER_TIMERS = []
+
+
+def _notify(title: str, message: str) -> None:
+    """System ka native popup/notification dikhata hai (GUI thread ko block nahi karta)."""
+    system = platform.system()
+    try:
+        if system == "Windows":
+            import ctypes
+            MB_ICONINFORMATION = 0x40
+            MB_SYSTEMMODAL = 0x1000  # taaki popup sabke upar dikhe, chahe app minimized ho
+            ctypes.windll.user32.MessageBoxW(  # type: ignore[attr-defined]
+                0, message, title, MB_ICONINFORMATION | MB_SYSTEMMODAL
+            )
+        elif system == "Darwin":
+            script = f'display notification {message!r} with title {title!r} sound name "Glass"'
+            subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
+        else:
+            if shutil.which("notify-send"):
+                subprocess.run(["notify-send", title, message])
+            else:
+                print(f"[{title}] {message}")
+    except Exception:
+        print(f"[{title}] {message}")
+
+
+def set_reminder(minutes: float, message: str = "") -> str:
+    try:
+        minutes = float(minutes)
+    except (TypeError, ValueError):
+        return "Kitne minute baad yaad dilana hai, samajh nahi aaya."
+    if minutes <= 0:
+        return "Minute 0 se zyada hona chahiye."
+
+    text = (message or "").strip() or "Tumhara reminder!"
+    seconds = minutes * 60
+
+    def fire():
+        _notify("DeskPilot Reminder", text)
+
+    timer = threading.Timer(seconds, fire)
+    timer.daemon = True
+    timer.start()
+    _REMINDER_TIMERS.append(timer)
+
+    if minutes == int(minutes):
+        when = f"{int(minutes)} minute"
+    else:
+        when = f"{minutes:g} minute"
+    return f"Theek hai, {when} baad yaad dila dunga: '{text}'"
+
+
 TOOL_FUNCS = {
     "open_app": open_app,
     "close_app": close_app,
@@ -590,6 +647,7 @@ TOOL_FUNCS = {
     "ram_status": ram_status,
     "disk_status": disk_status,
     "system_info": system_info,
+    "set_reminder": set_reminder,
 }
 
 

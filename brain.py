@@ -40,6 +40,7 @@ MAKE_WORDS = {"banao", "bana", "banado", "create", "make", "new"}
 MOVE_WORDS = {"move", "daal", "dal", "daalo", "rakh", "rakho", "shift", "bhej", "bhejo", "transfer"}
 DELETE_WORDS = {"delete", "hatao", "hata", "remove", "mita", "mitao", "trash"}
 SHOT_WORDS = {"screenshot", "screenshots", "ss"}
+REMINDER_WORDS = {"yaad", "yad", "reminder", "alarm"}
 
 VOL_UP = {"badhao", "badha", "zyada", "increase", "up", "tez", "loud", "upar"}
 VOL_DOWN = {"kam", "ghatao", "ghata", "decrease", "down", "dheema", "halka", "low", "neeche"}
@@ -80,6 +81,7 @@ HELP = (
     "- RAM: 'ram kitni use ho rahi hai', 'memory status'\n"
     "- Disk space: 'disk space batao', 'C drive kitna bhara hai'\n"
     "- Sab system info: 'system info dikhao'\n"
+    "- Reminder/Alarm: '5 minute baad yaad dilao paani piyo', '2 ghante baad meeting ka alarm lagao'\n"
     "- Power: 'shutdown karo', 'restart karo', 'shutdown cancel' (30 second ka time milta hai)\n"
     "Move, delete, shutdown, restart, wifi off aur history saaf se pehle main poochta hoon, 'haan' ya 'nahi' likhna ya bolna.\n"
     "Awaaz se: 'Mic: bolo' dabao aur upar wali koi bhi command bolo (internet chahiye).\n"
@@ -124,6 +126,8 @@ _HINDI = {
     "हिस्ट्री": "history", "हिस्टरी": "history", "साफ": "saaf", "क्लियर": "clear",
     "बैटरी": "battery", "रैम": "ram", "डिस्क": "disk", "स्पेस": "space",
     "कितना": "kitna", "कितनी": "kitni",
+    "रिमाइंडर": "reminder", "अलार्म": "alarm", "घंटे": "ghante", "घंटा": "ghanta",
+    "मिनट": "minute",
 }
 _HINDI = {unicodedata.normalize("NFC", k): v for k, v in _HINDI.items()}
 _DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
@@ -246,6 +250,34 @@ def _parse_create(text: str):
     return ("create_folder", {"parent": parent or "Desktop", "name": name})
 
 
+# Hinglish mein spelling bahut alag-alag likhi jaati hai (minut/minute/minuts, bad/baad,
+# yad/yaad), isliye unit aur filler regex dono lenient rakhe hain.
+_REMINDER_NUM_RE = re.compile(
+    r"(\d+(?:\.\d+)?)\s*(ghante?|ghanta|hours?|hrs?|minut(?:e)?s?|mins?)", re.I
+)
+_REMINDER_FILLER_RE = re.compile(
+    r"\b(baad|bad|mein|me|ke|ka|ki|minut(?:e)?s?|mins?|ghante?|ghanta|hours?|hrs?|"
+    r"yaad|yad|reminder|alarm|dilao|dila|dilaana|dilana|lagao|lagado|lagana|set|karo|kro|please|plz)\b",
+    re.I,
+)
+
+
+def _parse_reminder(text: str):
+    """'5 minute baad yaad dilao paani piyo' jaisa command: (minutes, message) nikalta hai."""
+    m = _REMINDER_NUM_RE.search(text)
+    if not m:
+        return ("error", "Kitne minute (ya ghante) baad yaad dilana hai, bhi batao. "
+                         "Jaise: '5 minute baad yaad dilao paani piyo'")
+    qty = float(m.group(1))
+    unit = m.group(2).lower()
+    minutes = qty * 60 if unit.startswith(("ghant", "hour", "hr")) else qty
+
+    rest = text[: m.start()] + " " + text[m.end():]
+    message = _REMINDER_FILLER_RE.sub(" ", rest)
+    message = re.sub(r"\s+", " ", message).strip(" ,.")
+    return ("set_reminder", {"minutes": minutes, "message": message})
+
+
 def _parse_system(text: str, wset: set):
     """Volume, brightness, wifi, lock, shutdown, restart. Match na ho toh None."""
     t = text.lower()
@@ -317,6 +349,11 @@ def parse(text: str):
         return ("clear_history", {})
     if wset & SHOT_WORDS:
         return ("take_screenshot", {})
+    if wset & REMINDER_WORDS:
+        if re.search(r"\d", text):
+            return _parse_reminder(text)
+        return ("error", "Kitne minute (ya ghante) baad yaad dilana hai, bhi batao. "
+                         "Jaise: '5 minute baad yaad dilao paani piyo'")
     system = _parse_system(text, wset)
     if system:
         return system
