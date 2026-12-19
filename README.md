@@ -1,10 +1,12 @@
+
+
 # DeskPilot 🖥️
 
-**A Python-based Desktop Assistant that executes text and voice commands to open and close applications, access folders, list files, monitor system information, and control system functions.**
+**A Python-based Desktop Assistant that executes text and voice commands to open and close applications, access folders, list files, monitor system information, set reminders, and control system functions.**
 
 ## 📌 Overview
 
-DeskPilot is a lightweight desktop assistant built using Python and Tkinter. It understands simple text and voice commands and performs desktop operations such as launching and closing applications, opening folders, listing files, monitoring battery, RAM and disk usage, and controlling system functions.
+DeskPilot is a lightweight desktop assistant built using Python and Tkinter. It understands simple text and voice commands and performs desktop operations such as launching and closing applications, opening folders, listing files, monitoring battery, RAM and disk usage, setting reminders, and controlling system functions.
 
 It uses a keyword-based command processing system to identify user instructions and execute the appropriate actions without requiring an external AI API key.
 
@@ -19,6 +21,7 @@ It uses a keyword-based command processing system to identify user instructions 
 - **Hindi & Hinglish Support:** Recognizes English and Hindi speech and converts Devanagari text into Hinglish for command processing.
 - **System Controls:** Control system functions such as volume and Wi-Fi, with confirmation for sensitive operations.
 - **System Information:** Monitor battery percentage, charging status, estimated remaining battery time, RAM usage, and disk storage across available drives.
+- **Reminder & Alarm System:** Set time-based reminders using text or voice commands and receive native desktop notifications when the scheduled time arrives.
 - **Command History:** View previously executed commands through the desktop interface.
 - **History Clear Command:** Clear saved command history using text or voice commands, with confirmation before deletion.
 - **Safety Restrictions:** Restricts file access to predefined allowed folders, excludes Windows Explorer from application-closing operations, and requires confirmation before sensitive operations.
@@ -78,6 +81,7 @@ Click the **Mic: bolo** button and speak a command. Recording automatically stop
 - "RAM kitni use ho rahi hai"
 - "Disk space batao"
 - "System info dikhao"
+- "1 minut bad yad dilao paani piyo"
 - "history saaf karo"
 - "clear history"
 
@@ -111,6 +115,37 @@ DeskPilot provides system monitoring functionality to retrieve real-time informa
 - `system_info()` – Combines battery, RAM, and disk information.
 
 **Note:** Battery information and estimated remaining battery time depend on hardware availability. Battery monitoring is primarily applicable to laptops.
+
+## ⏰ Reminder & Alarm System
+
+DeskPilot includes a time-based reminder system that allows users to schedule reminders through simple text or voice commands.
+
+Users can specify a time interval and a reminder message. Once the scheduled time is reached, DeskPilot displays a native desktop notification containing the reminder.
+
+**Example Reminder Command**
+
+`1 minut bad yad dilao paani piyo`
+
+**How It Works**
+
+1. **Command Recognition:** Identifies reminder-related keywords such as `yaad`, `reminder`, and `alarm`.
+2. **Time Extraction:** Extracts the specified time interval from the user's command, supporting minutes and hours.
+3. **Message Extraction:** Identifies the reminder message that needs to be displayed.
+4. **Background Timer:** Uses Python's `threading.Timer` to schedule the reminder without blocking the main application.
+5. **Desktop Notification:** Displays a native system notification when the scheduled time arrives.
+
+**Key Functions**
+
+- `set_reminder(minutes, message)` – Schedules a reminder using a background timer.
+- `_notify(title, message)` – Displays a native desktop notification based on the operating system.
+
+**Platform Support**
+
+- **Windows:** Uses the native Windows MessageBox notification.
+- **macOS:** Uses the system notification mechanism.
+- **Linux:** Uses `notify-send` for desktop notifications.
+
+**Note:** Reminders are handled using background timers and are not persistent across application restarts. The application must remain running for scheduled reminders to trigger.
 
 ## 🗑️ History Management
 
@@ -241,6 +276,7 @@ python main.py
 | `disk space batao` | Displays storage information for available drives |
 | `C drive kitna bhara hai` | Displays C drive storage information |
 | `system info dikhao` | Displays combined battery, RAM, and disk information |
+| `1 minut bad yad dilao paani piyo` | Sets a reminder to drink water after one minute |
 | `history saaf karo` | Requests confirmation to clear command history |
 | `clear history` | Requests confirmation to clear command history |
 | `history hatao` | Requests confirmation to clear command history |
@@ -269,3 +305,4 @@ Computer Science & Engineering (AI & ML)
 ---
 
 *DeskPilot – Command. Control. Automate.*
+
