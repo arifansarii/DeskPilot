@@ -1,12 +1,10 @@
-
-
 # DeskPilot 🖥️
 
-**A Python-based Desktop Assistant that executes text and voice commands to open and close applications, access folders, list files, monitor system information, set reminders, and control system functions.**
+**A Python-based Desktop Assistant that executes text and voice commands to open and close applications, access folders, list files, delete folders, monitor system information, set reminders, and control system functions.**
 
 ## 📌 Overview
 
-DeskPilot is a lightweight desktop assistant built using Python and Tkinter. It understands simple text and voice commands and performs desktop operations such as launching and closing applications, opening folders, listing files, monitoring battery, RAM and disk usage, setting reminders, and controlling system functions.
+DeskPilot is a lightweight desktop assistant built using Python and Tkinter. It understands simple text and voice commands and performs desktop operations such as launching and closing applications, opening and deleting folders, listing files, monitoring battery, RAM and disk usage, setting reminders, and controlling system functions.
 
 It uses a keyword-based command processing system to identify user instructions and execute the appropriate actions without requiring an external AI API key.
 
@@ -15,6 +13,7 @@ It uses a keyword-based command processing system to identify user instructions 
 - **Application Launcher:** Open Chrome, Notepad, Calculator, VS Code, and File Explorer.
 - **Application Closing:** Close supported running applications using simple text or voice commands with process management through psutil.
 - **Folder Access:** Open Desktop, Downloads, Documents, and Pictures.
+- **Folder Deletion:** Delete selected folders with safety checks and user confirmation, moving them to the Windows Recycle Bin using send2trash.
 - **File Listing:** Display files from supported folders.
 - **File Filtering:** Find files by extensions such as PDF, TXT, DOCX, XLSX, JPG, PNG, and more.
 - **Voice Input:** Execute commands using microphone input.
@@ -24,7 +23,7 @@ It uses a keyword-based command processing system to identify user instructions 
 - **Reminder & Alarm System:** Set time-based reminders using text or voice commands and receive native desktop notifications when the scheduled time arrives.
 - **Command History:** View previously executed commands through the desktop interface.
 - **History Clear Command:** Clear saved command history using text or voice commands, with confirmation before deletion.
-- **Safety Restrictions:** Restricts file access to predefined allowed folders, excludes Windows Explorer from application-closing operations, and requires confirmation before sensitive operations.
+- **Safety Restrictions:** Restricts file access to predefined allowed folders, protects important root directories from folder deletion, excludes Windows Explorer from application-closing operations, and requires confirmation before sensitive operations.
 
 ## 📸 Screenshots
 
@@ -52,6 +51,7 @@ It uses a keyword-based command processing system to identify user instructions 
 - SoundDevice
 - Google Speech Recognition
 - psutil
+- send2trash
 - Regular Expressions
 - OS & Subprocess Modules
 - Threading
@@ -68,7 +68,7 @@ Click the **Mic: bolo** button and speak a command. Recording automatically stop
 2. **Speech Recognition:** Uses Google's speech recognition service with English-India and Hindi recognition attempts.
 3. **Hindi Transliteration:** Converts Devanagari text into Hinglish for better command processing.
 4. **Command Execution:** Processes recognized commands through the existing brain and tools modules.
-5. **Voice Confirmation:** Supports spoken yes/no responses for sensitive operations such as shutdown, restart, and Wi-Fi off.
+5. **Voice Confirmation:** Supports spoken yes/no responses for sensitive operations such as shutdown, restart, Wi-Fi off, and folder deletion.
 
 **Example Voice Commands**
 
@@ -82,6 +82,7 @@ Click the **Mic: bolo** button and speak a command. Recording automatically stop
 - "Disk space batao"
 - "System info dikhao"
 - "1 minut bad yad dilao paani piyo"
+- "Desktop se Projects folder delete karo"
 - "history saaf karo"
 - "clear history"
 
@@ -190,6 +191,33 @@ DeskPilot supports opening and closing supported desktop applications through si
 
 **Safety Note:** Windows Explorer is excluded from application-closing operations to prevent potential Windows desktop and taskbar disruption.
 
+## 🗑️ Folder Management
+
+DeskPilot supports deleting selected folders through simple text or voice commands with a confirmation-based safety mechanism.
+
+**Supported Folder Deletion Commands**
+
+- `Desktop se Projects folder delete karo`
+- `Downloads se Backup folder delete karo`
+- `Documents se Reports folder delete karo`
+- `Pictures se Old Photos folder delete karo`
+
+**How It Works**
+
+1. **Folder Identification:** Identifies the parent directory and target folder from the user's command.
+2. **Folder Validation:** Searches for the specified folder and verifies that it exists.
+3. **Safety Checks:** Prevents deletion of protected root directories such as Desktop, Downloads, Documents, and Pictures.
+4. **Deletion Preview:** Displays the selected folder and asks the user for confirmation.
+5. **User Confirmation:** Type or say `haan` to proceed or `nahi` to cancel.
+6. **Recycle Bin Integration:** Uses the `send2trash` library to move the selected folder to the Windows Recycle Bin instead of permanently deleting it.
+
+**Key Functions**
+
+- `plan_delete_folder(parent, name)` – Locates the target folder, performs safety checks, and prepares the deletion preview.
+- `do_delete_folder(plan)` – Moves the confirmed folder to the Windows Recycle Bin.
+
+**Safety Note:** Folder deletion requires explicit user confirmation. Protected root directories cannot be deleted through this functionality. Deleted folders can be restored from the Windows Recycle Bin while they remain there.
+
 ## 📂 Project Structure
 
 ```text
@@ -267,6 +295,8 @@ python main.py
 | `Desktop kholo` | Opens Desktop folder |
 | `Downloads ki files dikhao` | Lists Downloads files |
 | `Documents mein pdf files dikhao` | Lists PDF files |
+| `Desktop se Projects folder delete karo` | Requests confirmation to move the Projects folder from Desktop to the Recycle Bin |
+| `Downloads se Backup folder delete karo` | Requests confirmation to move the Backup folder from Downloads to the Recycle Bin |
 | `volume 30 karo` | Adjusts system volume |
 | `shutdown` | Initiates shutdown after confirmation |
 | `restart` | Initiates restart after confirmation |
@@ -286,10 +316,7 @@ Commands can be entered through text input or spoken using the microphone.
 
 ## 🚀 Future Enhancements
 
-- Create and organize folders.
-- Move and manage files.
 - Screenshot capture functionality.
-- Confirmation-based file deletion.
 - AI-powered natural language understanding.
 - Improved user interface and desktop automation.
 
@@ -305,4 +332,3 @@ Computer Science & Engineering (AI & ML)
 ---
 
 *DeskPilot – Command. Control. Automate.*
-
