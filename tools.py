@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 import psutil
+import send2trash  # pip install send2trash -- OS ka asli Recycle Bin / Trash use karne ke liye
 
 HOME = Path.home()
 # Sirf in folders ke andar kaam hoga (safety)
@@ -262,6 +263,40 @@ def do_delete(plan: dict) -> str:
     if errors:
         out += "\nYe files nahi hat paayi:\n" + "\n".join(errors)
     return out
+
+
+def plan_delete_folder(parent: str, name: str):
+    """Poora folder delete karne ka plan banata hai (kuch delete nahi karta). Returns (plan, message)."""
+    try:
+        base = _resolve_allowed(parent)
+        target = _resolve_allowed(str(base / clean_name(name)))
+    except (PermissionError, ValueError) as e:
+        return None, str(e)
+    if any(target == root.resolve() for root in (r.resolve() for r in ALLOWED_ROOTS)):
+        return None, (
+            "'" + target.name + "' ek allowed root folder hai "
+            "(Downloads/Documents/Desktop/Pictures), ise delete nahi kar sakte."
+        )
+    if not target.exists():
+        return None, f"Folder nahi mila: {target}"
+    if not target.is_dir():
+        return None, f"'{target.name}' ek folder nahi hai, file hai."
+    count = sum(1 for _ in target.rglob("*"))
+    extra = f" ({count} items iske andar hain)" if count else " (khali hai)"
+    msg = (
+        f"'{target.name}' folder{extra} {base.name} se hataya jayega.\n"
+        f"(Permanently delete nahi hoga, Recycle Bin mein jayega, wahan se wapas la sakte ho.)"
+    )
+    return {"kind": "delete_folder", "target": target}, msg
+
+
+def do_delete_folder(plan: dict) -> str:
+    target: Path = plan["target"]
+    try:
+        send2trash.send2trash(str(target))
+        return f"'{target.name}' folder Recycle Bin mein bhej diya gaya."
+    except Exception as e:
+        return f"Folder delete karne mein error: {e}"
 
 
 _PS_SHOT = r"""

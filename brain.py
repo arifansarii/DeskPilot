@@ -55,8 +55,15 @@ NO_WORDS = {"nahi", "nahin", "no", "n", "cancel", "ruko", "mat", "stop"}
 # Folder ke naam se hata diye jane wale shabd
 CREATE_FILLER = {
     "naya", "nayi", "new", "folder", "directory", "banao", "bana", "banado", "create", "make",
-    "do", "mein", "me", "main", "par", "pe", "on", "in", "ke", "ka", "ki", "naam", "name",
-    "named", "se", "andar", "ek", "kar", "karo", "please", "plz",
+    "do", "mein", "me", "main", "par", "pe", "on", "in", "ke", "ka", "ki", "ko", "naam", "name",
+    "named", "se", "andar", "ek", "kar", "karo", "kro", "please", "plz",
+}
+
+# Folder delete ke command se folder ka naam nikalne ke liye, hata diye jane wale shabd
+DELETE_FOLDER_FILLER = {
+    "folder", "directory", "delete", "hatao", "hata", "remove", "mita", "mitao", "trash",
+    "do", "mein", "me", "main", "par", "pe", "on", "in", "ke", "ka", "ki", "ko", "naam", "name",
+    "se", "andar", "ek", "kar", "karo", "kro", "please", "plz", "wala", "wali", "poora", "pura",
 }
 
 MOVE_VERBS = r"(?:move|daal|dal|daalo|rakh|rakho|shift|bhej|bhejo|transfer)"
@@ -71,6 +78,7 @@ HELP = (
     "- Files move karna: 'Downloads ki pdf files PDFs folder mein daal do' "
     "ya 'Downloads ki pdf files ko Documents/PDFs mein move karo'\n"
     "- Files hatana: 'Downloads ki txt files delete karo' (Trash folder mein jati hain)\n"
+    "- Poora folder delete karna: 'Desktop se Projects folder delete karo' (Windows ke Recycle Bin mein jata hai)\n"
     "- Screenshot: 'screenshot lo'\n"
     "- History: 'history saaf karo' ya 'clear history'\n"
     "- Volume: 'volume 30% karo', 'volume badhao', 'volume kam karo', 'mute karo'\n"
@@ -223,7 +231,7 @@ def _parse_move(text: str):
 def _parse_delete(text: str):
     ws = _words(text)
     if "folder" in ws or "directory" in ws:
-        return ("error", "Folder delete abhi supported nahi hai, sirf files (jaise pdf, txt).")
+        return _parse_delete_folder(text)
     source = _find_folder(ws)
     if not source:
         return ("error", "Kis folder se? Jaise: 'Downloads ki txt files delete karo'")
@@ -231,6 +239,25 @@ def _parse_delete(text: str):
     if not pattern:
         return ("error", "Kaun si files? File type bhi likho, jaise pdf, txt, png, docx.")
     return ("delete", {"source": source, "pattern": pattern})
+
+
+def _parse_delete_folder(text: str):
+    """'Desktop se Projects folder delete karo' jaisa command: (parent, name) nikalta hai."""
+    parent, rest = None, []
+    for w in text.split():  # split() se Devanagari naam bhi poora rehta hai
+        w = w.strip(".,!?")
+        lw = w.lower()
+        if not w:
+            continue
+        if parent is None and lw in FOLDERS:
+            parent = FOLDERS[lw]
+        elif lw not in DELETE_FOLDER_FILLER:
+            rest.append(w)
+    name = " ".join(rest)
+    if not name:
+        return ("error", "Kaunsa folder delete karna hai, naam batao. "
+                         "Jaise: 'Desktop se Projects folder delete karo'")
+    return ("delete_folder", {"parent": parent or "Desktop", "name": name})
 
 
 def _parse_create(text: str):
@@ -422,6 +449,8 @@ def handle(text: str) -> str:
                 return tools.do_move(plan)
             if plan["kind"] == "delete":
                 return tools.do_delete(plan)
+            if plan["kind"] == "delete_folder":
+                return tools.do_delete_folder(plan)
             return _run(plan["tool"], plan["args"])
         _pending = None
         prefix = "(Pichla kaam cancel ho gaya.)\n\n"
@@ -436,11 +465,13 @@ def handle(text: str) -> str:
     kind, args = parsed
     if kind == "error":
         return prefix + args
-    if kind in ("move", "delete"):
+    if kind in ("move", "delete", "delete_folder"):
         if kind == "move":
             plan, msg = tools.plan_move(**args)
-        else:
+        elif kind == "delete":
             plan, msg = tools.plan_delete(**args)
+        else:
+            plan, msg = tools.plan_delete_folder(**args)
         if plan is None:
             return prefix + msg
         _pending = plan
